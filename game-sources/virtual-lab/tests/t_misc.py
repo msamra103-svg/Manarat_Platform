@@ -1,0 +1,61 @@
+# التشغيل بلا إنترنت، عدم دعم WebGL، الحفظ المحلي، أحجام الشاشات، وضع السبورة الجماعي، الإرشاد
+import sys, json, time, os; sys.path.insert(0, 'tests')
+from lib import Lab, ROOT
+ok = fail = 0
+def check(name, cond, extra=''):
+    global ok, fail
+    if cond: ok += 1; print('  ✓', name)
+    else: fail += 1; print('  ✗', name, extra)
+
+print('أ) الملف الواحد بلا إنترنت (file:// والشبكة مقطوعة)')
+L = Lab(1024, 600, url='file://' + ROOT + '/dist-single/virtual-electricity-lab.html', offline=True); L.fast()
+reqs = []
+check('يعمل ويصل إلى شاشة البداية', L.js("!document.querySelector('#title').hidden && !!window.__lab.renderer"))
+check('الخط العربي المضمَّن محمَّل', L.js("document.fonts.check('600 20px \"IBM Plex Sans Arabic\"', 'معمل')"))
+L.enter('free'); L.go('bench')
+L.js("(()=>{const a=window.__lab,b=a.bench; const B=b.addComponent('battery',-0.3,0).id, l=b.addComponent('bulb3',0.2,0).id; const w=b.addWire(); b.attach(w.id,0,B,'pos'); b.attach(w.id,1,l,'a'); const w2=b.addWire(); b.attach(w2.id,0,l,'b'); b.attach(w2.id,1,B,'neg');})()")
+check('الدائرة تعمل بلا إنترنت', L.js("window.__lab.bench.res.anyLit"))
+check('لا أخطاء في المتصفح', len(L.errors) == 0, str(L.errors[:3]))
+L.close()
+
+print('ب) جهاز لا يدعم WebGL')
+from playwright.sync_api import sync_playwright
+pw = sync_playwright().start(); br = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--disable-gpu'])
+pg = br.new_page(); pg.add_init_script("const g=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(t,...a){ if(String(t).startsWith('webgl')) return null; return g.call(this,t,...a); };")
+pg.goto('file://' + ROOT + '/dist/index.html'); pg.wait_for_selector('#unsupported:not([hidden])', timeout=30000)
+check('رسالة صادقة بالمتطلبات بدل نسخة مسطحة', 'WebGL 2' in pg.inner_text('#unsupported') and pg.is_hidden('#title'))
+pg.screenshot(path=ROOT + '/tests/out/50_unsupported.png'); br.close(); pw.stop()
+
+print('ج) الحفظ المحلي يبقى بعد إعادة التحميل')
+L = Lab(1024, 600); L.fast()
+L.js("(()=>{const a=window.__lab; a.startSession('missions','m4'); a.controls.finishTween(); const b=a.bench; const B=b.addComponent('battery',-0.3,0).id, l1=b.addComponent('bulb3',0.1,0).id, l2=b.addComponent('bulb3',0.4,0).id; const w=(x,t,y,u)=>{const W=b.addWire(); b.attach(W.id,0,x,t); b.attach(W.id,1,y,u);}; w(B,'pos',l1,'a'); w(l1,'b',l2,'a'); w(l2,'b',B,'neg'); const r=a.runner; r.answerPredict(0); b.setState(l1,'removed',true); r.answerExplain(0); r.continueAfterExplain(); while(r.phase==='closing') r.answerClosing(r.questions()[r.closingIdx].correct); a.recordMeasurement(); a.settings.volume=0.3; a.cfg.maxCells=3; a.save(); })()")
+check('اكتملت التجربة 4', L.js("window.__lab.store.progress.m4 && window.__lab.store.progress.m4.done"))
+L.page.reload(); L.page.wait_for_selector('#title:not([hidden])', timeout=90000)
+check('التقدم والدفتر والإعدادات باقية بعد إعادة التحميل', L.js("(()=>{const s=window.__lab.store; return !!s.progress.m4.done && s.notebook.length>=2 && s.settings.volume===0.3 && s.cfg.maxCells===3;})()"), L.js("JSON.stringify([window.__lab.store.settings.volume, window.__lab.store.cfg.maxCells, window.__lab.store.notebook.length])"))
+check('قائمة التجارب تذكر ما أُنجز بعد إعادة التحميل', 'أُنجز منها 1' in L.page.inner_text('[data-exp=electricity]'), L.page.inner_text('[data-exp=electricity]'))
+L.open_exp()
+check('شارة الإنجاز تظهر في القائمة', 'أُنجزت' in L.page.inner_text('[data-mission=m4]'))
+L.js("(()=>{const a=window.__lab; a.cfg.maxCells=4; a.settings.volume=0.6; a.save();})()")
+print('د) قيود المعلم')
+L.js("(()=>{const a=window.__lab; a.cfg.maxCells=2; a.cfg.resistors=[10,20]; a.cfg.tools.supply=false; a.startSession('free'); a.controls.finishTween(); })()")
+check('أداة معطّلة لا تؤخذ من الخزانة', L.js("(()=>{const a=window.__lab; a.takeTool('supply'); return !a.tray.supply && a.cabItems.supply.visible===false;})()"))
+check('الحد الأقصى للأعمدة مطبّق', L.js("(()=>{const b=window.__lab.bench; const B=b.addComponent('battery',0,0).id; b.setProp(B,'cells',4); return b.comp(B).props.cells;})()") == 2)
+check('قيم المقاومات المسموحة فقط', L.js("(()=>{const b=window.__lab.bench; const R=b.addComponent('resistor',0.3,0).id; b.setProp(R,'ohms',100); return b.comp(R).props.ohms;})()") in (10, 20))
+L.js("(()=>{const a=window.__lab; a.cfg.maxCells=4; a.cfg.resistors=[5,10,20,50,100]; a.cfg.tools.supply=true; a.save();})()")
+L.close()
+
+print('هـ) سبورة 1920×1080 بالنمط الجماعي + إرشاد خطوة بخطوة')
+L = Lab(1920, 1080); L.js("(()=>{const a=window.__lab; a.settings.reduceMotion=true; a.fps.checked=true; a.setQuality('medium'); a.cfg.groupMode=true; document.documentElement.classList.add('group');})()")
+L.shot('51_board_title', 1.0)
+L.enter('guided', 'm1'); L.go('bench')
+check('درج الأدوات السريع ظاهر عند الطاولة في النمط الجماعي', L.js("document.querySelectorAll('#tray .t-item').length") == 10)
+L.js("(()=>{const a=window.__lab; a.placeFromTray('battery',-0.3,-0.05); a.placeFromTray('bulb3',0.2,-0.05); a.placeFromTray('wire'); a.placeFromTray('wire'); a.bench.select(null);})()")
+check('الإرشاد يعرض الخطوة 2 ويضيء منفذين', L.js("window.__lab.runner.view.step && window.__lab.runner.view.step.i===1 && window.__lab.bench.hints.length===2"), L.js("JSON.stringify(window.__lab.runner.view.step)"))
+L.shot('52_board_guided', 2.5)
+mn = L.js("Math.min(...[...document.querySelectorAll('#hud .tb, #tray .t-item')].filter(e=>e.offsetParent).map(e=>Math.min(e.offsetWidth,e.offsetHeight)))")
+check('أصغر زر في الواجهة ≥ 56 بكسل على السبورة', mn >= 56, str(mn))
+L.js("(()=>{const a=window.__lab; a.cfg.groupMode=false; a.save();})()"); L.close()
+L = Lab(1024, 768); L.fast(); L.enter('missions','m7'); L.go('bench'); L.shot('53_1024x768', 1.0)
+check('1024×768: اللوحة والشريطان داخل الشاشة', L.js("[...document.querySelectorAll('#hud .tb-group, #panel-mission')].every(e=>{const r=e.getBoundingClientRect(); return r.left>=0 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1;})"))
+L.close()
+print('\nالنتيجة: %d ناجح، %d فاشل' % (ok, fail))
