@@ -1,0 +1,32 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildBoy, exportGLB } from './build.js';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(renderer.domElement); document.body.style.margin = 0;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc9d2d6);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.45;
+scene.add(new THREE.HemisphereLight(0xeaf2ff, 0xa89c8a, 0.7));
+const sun = new THREE.DirectionalLight(0xfff2de, 2.6); sun.position.set(-2.5, 4, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2.2, bottom: -0.5, near: 0.5, far: 12 }); sun.shadow.bias = -0.0005; scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ color: 0x8f9a9e, roughness: 0.8 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 50);
+const VIEWS = { front: [[0, 0.95, 3.6], [0, 0.78, 0]], q: [[1.9, 1.15, 2.9], [0, 0.8, 0]], side: [[3.6, 0.95, 0], [0, 0.78, 0]], back: [[-1.4, 1.2, -3.1], [0, 0.8, 0]], face: [[0.12, 1.42, 0.62], [0, 1.385, 0]], faceq: [[0.42, 1.43, 0.52], [0, 1.385, 0]], bust: [[0.55, 1.35, 1.25], [0, 1.2, 0]], hands: [[0.75, 1.05, 0.7], [0.3, 0.83, 0.08]], top: [[0.2, 3.2, 1.2], [0, 0.8, 0]] };
+let boy, mixer, actions = {};
+window.setView = (n) => { const v = VIEWS[n]; cam.position.set(...v[0]); cam.lookAt(...v[1]); };
+const rest = () => { for (const [o, p, q] of boy.rest) { o.position.copy(p); o.quaternion.copy(q); o.scale.set(1, 1, 1); } };
+window.setPose = (clip, t) => { for (const k in actions) actions[k].stop(); rest(); if (clip && actions[clip]) { actions[clip].play(); mixer.setTime(t); } boy.root.updateMatrixWorld(true); };
+window.shot = () => { renderer.render(scene, cam); };
+window.bone = (n) => boy.skeleton.bones.find((b) => b.name === 'Bip02_' + n);
+window.exportBoy = async () => { for (const k in actions) actions[k].stop(); mixer.stopAllAction(); rest(); boy.root.scale.setScalar(1); boy.root.updateMatrixWorld(true); boy.root.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ name: o.material.name }); }); return { glb: await exportGLB(boy.root, boy.clips), coat: boy.root.coatURL, speeds: boy.speeds }; };
+(async () => {
+  const q = new URLSearchParams(location.search);
+  boy = await buildBoy({ clips: (q.get('clips') || 'm_idle_breathe_01.fbx:idle,m_walk_neutral.fbx:walk,m_work_table.fbx:work:1:9:15,m_work_mid.fbx:workmid:1:9:15').split(',').map((s) => s.split(':')) });
+  boy.rest = []; boy.root.traverse((o) => { if (o.isBone) boy.rest.push([o, o.position.clone(), o.quaternion.clone()]); });
+  boy.root.scale.setScalar(0.0105); scene.add(boy.root); window.boy = boy;
+  mixer = new THREE.AnimationMixer(boy.root); for (const c of boy.clips) actions[c.name] = mixer.clipAction(c);
+  window.info = { speeds: boy.speeds, clips: boy.clips.map((c) => [c.name, +c.duration.toFixed(2), c.tracks.length]), meshes: boy.root.children.filter((c) => c.isMesh).map((m) => [m.name, m.geometry.attributes.position.count, m.geometry.index.count / 3]) };
+  setView(q.get('view') || 'front'); shot(); document.title = 'ready';
+})().catch((e) => { window.err = String(e && e.stack || e); document.title = 'error'; });
+// أدوات فحص: تحريك عظام بعينها (للتحقق من عظام الجفون والعينين) وكاميرا حرة
+window.poke = (list) => { for (const [n, k, v] of list) { const b = window.bone(n); if (!b) { console.log('dbg no bone ' + n); continue; } if (k[0] === 'r') b['rotate' + k[1].toUpperCase()](v); else b.position[k[1]] += v; } boy.root.updateMatrixWorld(true); };
+window.camAt = (p, l) => { cam.position.set(...p); cam.lookAt(...l); };
+window.boneNames = () => boy.names;

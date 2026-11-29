@@ -1,0 +1,11 @@
+import sys; sys.path.insert(0, 'tests')
+from lib import Lab
+L = Lab()
+L.js("window.__lab.settings.reduceMotion = true")
+L.enter('free')
+L.shot('02_explore', 1.5)
+L.go('cabinet'); L.shot('03_cabinet', 1.5)
+L.go('bench'); L.shot('04_bench_empty', 1.5)
+print('fps est', L.js("(()=>{const a=window.__lab; return a.level})()"))
+print('errors:', L.errors[:8])
+L.close()

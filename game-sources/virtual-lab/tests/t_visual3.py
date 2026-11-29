@@ -1,0 +1,27 @@
+import sys, time; sys.path.insert(0, 'tests')
+from lib import Lab
+L = Lab(1366, 768)
+L.js("(()=>{const a=window.__lab; a.settings.reduceMotion=true; a.fps.checked=true; a.setQuality('high');})()")
+pg = L.page
+L.enter('guided', 'm5')
+L.shot('20_board', 2.0)
+L.go('bench')
+L.js("""(()=>{const a=window.__lab,b=a.bench; const add=(t,x,z,e)=>b.addComponent(t,x,z,e).id; const w=(c,c1,t1,c2,t2)=>{const W=b.addWire(c); b.attach(W.id,0,c1,t1); b.attach(W.id,1,c2,t2);};
+ const B=add('battery',-0.38,-0.02), S=add('switch',-0.12,0.18,{state:{closed:true}}), L1=add('bulb3',0.14,-0.14), L2=add('bulb3',0.14,0.12);
+ w('red',B,'pos',S,'a'); w('yellow',S,'b',L1,'a'); w('black',L1,'b',B,'neg'); w('blue',L1,'a',L2,'a'); w('green',L2,'b',L1,'b'); window.ID={B,S,L1,L2}; })()""")
+L.shot('21_parallel_guided', 2.5)
+L.js("window.__lab.toggleFlow()"); L.js("Object.assign(window.__lab.controls.orb,{rad:0.62,pol:0.8,px:-0.08,pz:0.02})")
+L.shot('22_flow_close', 2.0)
+L.js("window.__lab.toggleFlow()"); L.js("Object.assign(window.__lab.controls.orb,{rad:0.3,pol:1.15,px:0.14,pz:0.0,az:0.25})")
+L.shot('23_bulbs_macro', 2.0)
+L.js("Object.assign(window.__lab.controls.orb,{rad:0.3,pol:1.0,px:-0.38,pz:-0.02,az:-0.2})")
+L.shot('24_battery_macro', 2.0)
+L.js("Object.assign(window.__lab.controls.orb, window.__lab.controls.defaultOrbit())")
+L.js("(()=>{const b=window.__lab.bench; const W=b.addWire('red'); b.attach(W.id,0,ID.B,'pos'); b.attach(W.id,1,ID.B,'neg');})()")
+L.shot('25_short_heat', 0.25)
+L.shot('26_short_tripped', 2.5)
+pg.click('#hud [data-act=panel-notebook]'); L.js("window.__lab.recordMeasurement(); window.__lab.note('note','المصباحان على التوازي أسطع من التوالي.')")
+L.shot('27_notebook', 1.5)
+pg.click('#hud [data-act=settings]'); L.shot('28_settings', 1.0); pg.click('#modal [data-act=close-modal]')
+print('errors:', L.errors[:8])
+L.close()

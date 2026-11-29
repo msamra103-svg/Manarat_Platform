@@ -23,7 +23,7 @@ function copyRecursive(src, dest) {
   }
 }
 
-for (const file of ['index.html', 'auth.html', '_redirects', 'live.html']) {
+for (const file of ['index.html', 'auth.html', '_redirects', 'live.html', 'science-lab.html']) {
   const src = path.join(root, file);
   if (fs.existsSync(src)) copyRecursive(src, path.join(pub, file));
 }

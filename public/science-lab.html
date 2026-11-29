@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#8a1538">
+  <title>المعمل الافتراضي | مدرسة أبو عبيدة الإعدادية للبنين</title>
+  <meta name="description" content="مساحة معلمي العلوم: معمل كهرباء ثلاثي الأبعاد، تسع مهام عملية، وإعدادات للحصة والعرض الجماعي.">
+  <link rel="icon" href="assets/school-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/science-lab.css?v=1.2.1">
+  <script defer src="js/science-lab.js?v=1.2.1"></script>
+</head>
+<body class="science-lab-page">
+  <header class="lab-platform-bar">
+    <a class="lab-home" href="index.html" aria-label="العودة إلى المنصة"><span aria-hidden="true">→</span><span>المنصة</span></a>
+    <div class="lab-platform-title"><strong>المعمل الافتراضي</strong><span>مدرسة أبو عبيدة الإعدادية للبنين · مساحة معلمي العلوم</span></div>
+    <span id="labStatus" class="lab-status" role="status" aria-live="polite">جارٍ تجهيز المعمل…</span>
+    <button id="labHelp" class="lab-bar-button" type="button" aria-label="دليل المعلم">دليل المعلم</button>
+    <button id="labFullscreen" class="lab-bar-button" type="button" aria-label="ملء الشاشة" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button>
+  </header>
+  <main class="lab-workspace" aria-label="معمل العلوم">
+    <iframe id="scienceLabFrame" title="المعمل الافتراضي — معمل الكهرباء" allow="fullscreen; autoplay" allowfullscreen></iframe>
+    <noscript><p class="lab-noscript">فعّل JavaScript لتشغيل المعمل، أو <a href="index.html">عُد إلى المنصة</a>.</p></noscript>
+  </main>
+  <dialog id="labGuide" aria-labelledby="labGuideTitle">
+    <div class="lab-guide-head"><div><small>مساحة معلمي العلوم</small><h1 id="labGuideTitle">حصة علوم داخل المعمل</h1></div><button id="closeLabGuide" type="button" aria-label="إغلاق الدليل">×</button></div>
+    <div class="lab-guide-body">
+      <p>اختر «الكهرباء»، ثم حدّد المهمة وطريقة العمل. من «لوحة المعلم» داخل المعمل يمكنك تجهيز الأدوات والقيم والأسئلة قبل بدء الحصة.</p>
+      <ol><li><b>توقّع:</b> ناقش مع الطلاب ما سيحدث قبل التوصيل.</li><li><b>جرّب:</b> اجمع الأدوات، ابنِ الدائرة، ثم افصل سلكًا أو غيّر أحد مكوّناتها.</li><li><b>فسّر:</b> قارن القراءات وسجّل الملاحظات في دفتر المختبر.</li></ol>
+      <div class="lab-guide-note"><b>للعرض داخل الصف</b><p>افتح لوحة المعلم وفعّل النمط الجماعي لتكبير النصوص، ثم استخدم ملء الشاشة. يعمل المعمل بالماوس واللمس والقلم ولوحة المفاتيح؛ يعرض «عن المعمل» تفاصيل التحكم.</p></div>
+      <div class="lab-guide-note"><b>الإعدادات والنتائج على هذا الجهاز</b><p>دفتر المختبر وإعدادات الحصة وملخص الأداء تُحفظ في هذا المتصفح فقط. لا تُرسل إلى سجل درجات الطلاب، وقد تُحذف عند مسح بيانات المتصفح. أدوات إعداد الحصة متاحة داخل المعمل.</p></div>
+      <p class="lab-guide-fine">المتاح حاليًا: معمل الكهرباء بتسع مهام. يحتاج العرض الثلاثي الأبعاد إلى WebGL 2. الشاشة الكبيرة أو الوضع الأفقي أنسب للعمل على الأدوات.</p>
+    </div>
+    <form method="dialog"><button class="lab-guide-done">العودة إلى المعمل</button></form>
+  </dialog>
+</body>
+</html>

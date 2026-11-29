@@ -1,0 +1,21 @@
+{
+  "name": "abu-ubaida-virtual-electricity-lab",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "المعمل الافتراضي — معمل الكهرباء (مشروع مستقل قابل للدمج)",
+  "scripts": {
+    "test": "node tests/engine.test.mjs",
+    "test:all": "bash tests/run_all.sh",
+    "build": "node build.mjs",
+    "serve": "python3 -m http.server 8765 -d dist"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "5.3.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "license": "UNLICENSED"
+}
