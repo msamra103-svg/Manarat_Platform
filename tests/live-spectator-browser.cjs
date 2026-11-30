@@ -104,6 +104,59 @@ async function noActiveVideo(page) {
   ), null, {timeout:20000});
 }
 
+async function checkExpandedMission(db, host, student) {
+  const text = 'يدرس فريقان من الطلاب أثر الضوء في نمو النباتات. زرع الفريقان بذورًا من النوع نفسه، واستخدما الكمية نفسها من الماء والتربة. وضع الفريق الأول أصيصه بجوار النافذة ووضع الفريق الثاني أصيصه داخل خزانة مظلمة، ثم سجّلا الملاحظات طوال أسبوع. أي عامل غيّره الطلاب في هذه التجربة؟';
+  const options = ['نوع البذور', 'كمية الماء', 'نوع التربة', 'مدة التجربة', 'حجم الأصيص', 'كمية الضوء'];
+  const question = {type:'multiple_choice', text, options, correct:5, points:10};
+  await db.query('update manarat_games set data=$1 where id=$2', [JSON.stringify({questions:[question]}), 'game']);
+  // Simulate picking the first sign at the native game's normal message boundary.
+  // The live room, school adapter, expanded dialog, grade and projected canvas are real.
+  await student.route('**/games/muhimmat-almaarifa/index.html*', route => route.fulfill({
+    contentType:'text/html',
+    body:`<button disabled>فتح سؤال الجولة</button><script>
+      const game = {protocol:'mm-school/1',game:'muhimmat-almaarifa'};
+      const button = document.querySelector('button');
+      addEventListener('message', ({data}) => {
+        if (data.type !== 'config') return;
+        button.disabled = false;
+        button.onclick = () => parent.postMessage({...game, type:'answer', channel:data.channel,
+          index:0, questionId:data.questions[0].id, value:0, requestId:'test-sign'},location.origin);
+      });
+      parent.postMessage({...game,type:'ready'},location.origin);
+    </script>`
+  }));
+  const code = await create(host,'muhimmat-almaarifa');
+  await join(student,code,'طالب المختبر');
+  await host.locator('[data-action=start]').click();
+  const shell = student.frameLocator('#liveGameFrame');
+  await shell.frameLocator('#missionKnowledgeFrame').getByRole('button').click();
+  const dialog = shell.locator('#modal[open]');
+  assert.equal(await dialog.getByRole('heading').innerText(),text);
+  assert.deepEqual(await dialog.locator('#liveMissionChoices button').allTextContents(),options);
+  const painted = await student.evaluate(() => {
+    const prototype = CanvasRenderingContext2D.prototype;
+    const fillText = prototype.fillText;
+    const words = [];
+    prototype.fillText = function(label,x,y,...rest) {
+      const point = this.getTransform().transformPoint({x,y});
+      if (point.y >= 0 && point.y < this.canvas.height && point.x >= 0 && point.x <= this.canvas.width) words.push(label);
+      return fillText.call(this,label,x,y,...rest);
+    };
+    try {
+      const surface = LiveSpectatorSurface.open(() => ({phase:'question', game_mode:'muhimmat-almaarifa'}));
+      surface.close();
+      return words.join(' ');
+    } finally {
+      prototype.fillText = fillText;
+    }
+  });
+  assert.ok(painted.includes(text),'the complete long question is drawn on the projected canvas');
+  for (const option of options) assert.ok(painted.includes(option),'missing projected choice: ' + option);
+  await dialog.getByRole('button',{name:options[5],exact:true}).click();
+  await student.locator('#liveGameFeedback').filter({hasText:'إجابة صحيحة'}).waitFor();
+  console.log('PASS the expanded mission question and all six choices reach the projected canvas and submit one grade');
+}
+
 (async () => {
   const db = new PGlite();
   const stun = await localStun();
@@ -199,6 +252,8 @@ async function noActiveVideo(page) {
     await first.context().close();
     await seeQuestion(projector,'ما عاصمة قطر');
     console.log('PASS a disconnected football device gives the projector back its question');
+    await projector.goto('about:blank');
+    await checkExpandedMission(db,host,second);
   } finally {
     stun.close();
     await browser.close();

@@ -54,7 +54,8 @@
     const engine = frameDocument(frame, mode === 'puzzle' ? 'games/puzzle.html' : 'games/' + folder + '/index.html');
     const canvas = engine?.querySelector(games[mode]);
     // Puzzle's parent always labels its board with a question; show the actual pieces.
-    const shellCard = readQuestion(shell, '#modal[open] .question', '#modal[open] [data-action="answer"]') ||
+    const shellCard = readQuestion(shell, '#modal[open] .question',
+      '#modal[open] [data-action="answer"], #modal[open] #liveMissionChoices button') ||
       (!engine ? readQuestion(shell,'#app .game-layout .question','#app .game-layout [data-action="answer"]') : null);
     const card = shellCard || readQuestion(engine,'#questionText, #qText, #qcr-q-text, #q-text-el',
       '#choices button, #qOptions button, #qBody button, .qcr-choices button, #q-answers-container button');
@@ -72,35 +73,75 @@
     }
     return '';
   }
-  function lines(ctx, text, maxWidth, maxLines) {
-    const words = String(text).trim().split(/\s+/);
-    const result = [];
+  function wrapText(ctx, text, maxWidth) {
+    const lines = [];
     let line = '';
-    for (const word of words) {
-      const next = line ? line+' '+word : word;
-      if (!line || ctx.measureText(next).width <= maxWidth) { line = next; continue; }
-      if (result.length === maxLines-1) { line += '…'; break; }
-      result.push(line); line = word;
+    for (const word of text.trim().split(/\s+/)) {
+      const next = line ? line + ' ' + word : word;
+      if (line && ctx.measureText(next).width > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else line = next;
     }
-    if (line) result.push(line);
-    return result;
+    if (line) lines.push(line);
+    return lines;
   }
-  function paintCard(ctx, card) {
-    ctx.fillStyle = 'rgba(12,22,39,.95)'; ctx.fillRect(24,36,width-48,height-72);
-    ctx.direction='rtl'; ctx.textAlign='right'; ctx.textBaseline='middle';
-    ctx.font='bold 32px Tahoma, Arial, sans-serif'; ctx.fillStyle='#fff';
-    const title = lines(ctx,card.question,width-116,3);
-    title.forEach((line,i)=>ctx.fillText(line,width-58,85+i*41,width-116));
-    const top=104+(title.length-1)*41;
-    const rows=Math.ceil(card.options.length/2);
-    const h=Math.min(88, (height-78-top)/Math.max(1,rows)-9);
-    card.options.forEach((option,i)=>{
-      const x=i%2 ? 56 : 487, y=top+14+Math.floor(i/2)*(h+9);
-      ctx.fillStyle='#243951'; ctx.fillRect(x,y,417,h);
-      ctx.fillStyle='#fff'; ctx.font='24px Tahoma, Arial, sans-serif';
-      const answer=lines(ctx,option,378,h>=78 ? 3 : 2);
-      answer.forEach((str,n)=>ctx.fillText(str,x+398,y+h/2+(n-(answer.length-1)/2)*25,378));
+
+  function cardLayout(ctx, card) {
+    // Try classroom-sized type first. Longer prompts can use the full card height.
+    let layout;
+    const available = height - 112;
+    for (const titleSize of [32, 28, 24, 20]) {
+      const answerSize = Math.round(titleSize * 0.75);
+      const titleStep = Math.ceil(titleSize * 1.35);
+      const answerStep = Math.ceil(answerSize * 1.3);
+      ctx.font = 'bold ' + titleSize + 'px Tahoma, Arial, sans-serif';
+      const title = wrapText(ctx, card.question, width - 116);
+      ctx.font = answerSize + 'px Tahoma, Arial, sans-serif';
+      const answers = card.options.map(option => wrapText(ctx, option, 378));
+      const rows = [];
+      for (let index = 0; index < answers.length; index += 2) {
+        const count = Math.max(answers[index].length, answers[index + 1]?.length || 0);
+        rows.push(Math.max(54, count * answerStep + 16));
+      }
+      const required = title.length * titleStep + 12 + rows.reduce((sum, row) => sum + row + 8, 0);
+      layout = {titleSize, answerSize, titleStep, answerStep, title, answers, rows, required};
+      if (required <= available) break;
+    }
+    return layout;
+  }
+
+  function paintCard(ctx, layout) {
+    ctx.fillStyle = 'rgba(12,22,39,.95)';
+    ctx.fillRect(24,36,width-48,height-72);
+    ctx.save();
+    const available = height - 112;
+    const scale = Math.min(1, available / layout.required);
+    ctx.translate(width * (1 - scale) / 2, 56);
+    ctx.scale(scale, scale);
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold ' + layout.titleSize + 'px Tahoma, Arial, sans-serif';
+    ctx.fillStyle = '#fff';
+    layout.title.forEach((line, i) => ctx.fillText(line, width-58, (i+0.5)*layout.titleStep, width-116));
+    ctx.font = layout.answerSize + 'px Tahoma, Arial, sans-serif';
+    let y = layout.title.length * layout.titleStep + 12;
+    const extra = Math.min(26, Math.max(0, available-layout.required) / Math.max(1,layout.rows.length));
+    layout.rows.forEach((row, i) => {
+      const h = row + extra;
+      for (let col = 0; col < 2; col++) {
+        const answer = layout.answers[i*2 + col];
+        if (!answer) continue;
+        const x = col ? 56 : 487;
+        ctx.fillStyle = '#243951';
+        ctx.fillRect(x, y, 417, h);
+        ctx.fillStyle = '#fff';
+        answer.forEach((line, n) => ctx.fillText(line, x+398, y+h/2+(n-(answer.length-1)/2)*layout.answerStep, 378));
+      }
+      y += h + 8;
     });
+    ctx.restore();
   }
 
   function supported() {
@@ -117,6 +158,7 @@
     const video=document.createElement('video');
     video.muted=true; video.autoplay=true; video.playsInline=true;
     let source=null, scene={}, timer, lastScan=-Infinity, isClosed=false, hasContent=false;
+    let cardKey=null, layout=null;
     let directFrame=null, directView=null, attachedAt=0, canSample=false;
     const snapshot=document.createElement('canvas');
     let snapshotContext=null, snapshotReady=false;
@@ -172,6 +214,11 @@
       const state=getState();
       if (now-lastScan>=180) {
         scene = state?.phase==='question' ? findScene(state) : {};
+        const key = scene.card ? JSON.stringify(scene.card) : null;
+        if (key !== cardKey) {
+          cardKey = key;
+          layout = scene.card ? cardLayout(ctx,scene.card) : null;
+        }
         attach(scene.canvas || null); lastScan=now;
       }
       if (canSample && video.readyState<2 && now-attachedAt>1200 && directFrame===null) sampleSource(source);
@@ -200,7 +247,7 @@
           }
         } catch { /* Game loading / frame replacement. */ }
       }
-      if (scene.card) paintCard(ctx,scene.card);
+      if (layout) paintCard(ctx,layout);
       else if (scene.status) {
         const title=scene.status;
         ctx.font='bold 23px Tahoma, Arial, sans-serif'; ctx.direction='rtl'; ctx.textAlign='center'; ctx.textBaseline='middle';
