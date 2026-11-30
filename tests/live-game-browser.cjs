@@ -31,21 +31,29 @@ async function solvePuzzle(player, engine) {
   await engine.locator('#startChallengeBtn').click();
   const board = engine.locator('#puzzleCanvas');
   const status = engine.locator('#puzzleKeyStatus');
-  for (let piece = 0; piece < 4; piece++) {
+  const emptyCells = new Set([0,1,2,3]);
+  while (emptyCells.size) {
     await board.press('Space');
     let locked = false;
-    for (const cell of [0, 1, 2, 3]) {
+    for (const cell of emptyCells) {
       await board.press('ArrowUp');
       await board.press('ArrowLeft');
       if (cell >= 2) await board.press('ArrowDown');
       if (cell % 2) await board.press('ArrowRight');
       await board.press('Enter');
-      if (piece === 3 && await player.locator('#liveGameFeedback').textContent().then(text => text.includes('إجابة صحيحة'))) return;
-      if (!await status.count() && piece === 3) return;
-      locked = (await status.textContent()).includes('ثبتت القطعة');
-      if (locked) break;
+      if (emptyCells.size === 1) {
+        // Completing the last free cell destroys the game iframe. The live room's
+        // server-graded result is the durable acknowledgment of that final move.
+        await player.locator('#liveGameFeedback').filter({hasText:'إجابة صحيحة'}).waitFor();
+        return;
+      }
+      if ((await status.textContent()).includes('ثبتت القطعة')) {
+        emptyCells.delete(cell);
+        locked = true;
+        break;
+      }
     }
-    assert.ok(locked, 'a real puzzle piece should lock into the board');
+    assert.ok(locked, 'a real puzzle piece should lock into an empty cell');
   }
 }
 
