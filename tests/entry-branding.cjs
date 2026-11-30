@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
-const src=fs.readFileSync('js/core.js','utf8'),ctx={location:{href:'https://school.example/index.html'},URL};vm.createContext(ctx);vm.runInContext(src.slice(src.indexOf('function schoolBranding('),src.indexOf('function defaultPlatform(')),ctx);
+const src=fs.readFileSync('js/core.js','utf8'),ctx={location:{href:'https://school.example/index.html'},URL,URLSearchParams};vm.createContext(ctx);vm.runInContext(src.slice(src.indexOf('function schoolBranding('),src.indexOf('function defaultPlatform(')),ctx);
 for(const code of ['123456','١٢٣٤٥٦','۱۲۳۴۵۶','https://school.example/live.html?code=123456'])assert.equal(ctx.resolveStudentEntry(code).href,'live.html?code=123456');
 for(const code of ['abcdef012345abcdef012345','https://school.example/index.html?task=abcdef012345abcdef012345'])assert.equal(ctx.resolveStudentEntry(code).kind,'task');
 for(const code of ['','12345','javascript:alert(1)','https://evil.test/'])assert.throws(()=>ctx.resolveStudentEntry(code));
@@ -38,4 +38,9 @@ assert.equal(destination('admin/admin.html'),'');
 assert.equal(destination('admin/admin.html',true),'admin/admin.html');
 assert.equal(destination('https://other.example/player/game.html'),'');
 assert.equal(destination('live',false,'123456'),'live.html?host=1&code=123456');
+const classroomLink=new URLSearchParams({next:'live',liveGame:'football',liveAssignment:'278dbadf-e657-4487-91e8-3564c9344d21'});
+assert.equal(ctx.postLoginDestination(classroomLink,false),'live.html?host=1&game=football&assignment=278dbadf-e657-4487-91e8-3564c9344d21');
+classroomLink.set('liveGame','https://other.example');
+classroomLink.delete('liveAssignment');
+assert.equal(ctx.postLoginDestination(classroomLink,false),'live.html?host=1');
 console.log('PASS existing teacher, player and classroom login destinations');

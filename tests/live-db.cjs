@@ -6,6 +6,7 @@ await db.exec(fs.readFileSync(require('path').join('supabase/migrations',fs.read
 await db.exec(fs.readFileSync(require('path').join('supabase/migrations',fs.readdirSync('supabase/migrations').find(x=>x.endsWith('_live_round_celebration.sql'))),'utf8'));
 await db.exec("create schema storage;create table storage.objects(bucket_id text,name text);");
 await db.exec(fs.readFileSync('supabase/migrations/20261102052347_live_background.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/20261130102255_live_game_modes.sql','utf8'));
 const teacher='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',as='33333333-3333-4333-8333-333333333333';
 await db.query('insert into profiles values ($1,\'teacher\',\'نشط\'),($2,\'teacher\',\'نشط\')',[teacher,other]);
 await db.query('insert into manarat_games values (\'g\',$1,$2)',[teacher,JSON.stringify({questions:[{text:'اختبار ١',type:'multiple_choice',options:['أ','ب'],correct:0,points:10},{text:'اختبار ٢',type:'true_false',options:['صح','خطأ'],correct:1,points:20},{text:'مقالي',type:'open_text'}]})]);
@@ -114,4 +115,5 @@ ms=await call('reveal',{code:manual.code,version:ms.version},teacher);
 await db.query("update live_rooms set deadline=now()-interval '1 second' where code=$1",[manual.code]);
 assert.equal((await call('state',{code:manual.code},teacher)).phase,'reveal','explicit manual mode is retained');
 console.log('PASS round celebration: auto default, fastest correct vs cumulative leader, no leaks, ties, removed players, no-correct fallback, last-question ceremony, host-only skip and manual mode');
-console.log('PASS live: ownership, private grants, join/reconnect, countdown, idempotency, pause, server timeout, no answer leak, weighted grade, report');await db.close();})().catch(e=>{console.error(e);process.exit(1)});
+console.log('PASS live: ownership, private grants, join/reconnect, countdown, idempotency, pause, server timeout, no answer leak, weighted grade, report');await require("./live-game-rooms.cjs")({db,call,teacher,other,assignment:as,gameId:"g"});
+await db.close();})().catch(e=>{console.error(e);process.exit(1)});

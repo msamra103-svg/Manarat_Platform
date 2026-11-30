@@ -1,0 +1,75 @@
+/* Give the engine the room's available height on the phone and the class board. */
+body.playing-live-game #liveApp {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 6px;
+}
+body.playing-live-game #soundDesk { display: none; }
+.game-live-toolbar {
+  display: flex; align-items: center; gap: clamp(8px, 2vw, 22px);
+  padding: 7px 13px; min-width: 0;
+  background: #fff; border: 1px solid var(--border); border-radius: 12px;
+}
+.game-live-toolbar > div:first-child { flex: 1; min-width: 0; }
+.game-live-toolbar strong, #liveGameProgress {
+  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.game-live-toolbar strong { font-size: clamp(14px, 1.8vw, 21px); }
+#liveGameProgress, #liveGameScore { font-size: clamp(11px, 1.25vw, 14px); }
+.game-live-metrics { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#liveGameClock { font-variant-numeric: tabular-nums; color: var(--maroon); }
+#liveGameFallback { padding: 5px 10px; min-height: 36px; font-size: 13px; }
+.game-live-stage {
+  min-height: 0; min-width: 0; position: relative;
+  background: #191e26; border-radius: 14px; overflow: hidden; isolation: isolate;
+}
+.game-live-stage iframe { display: block; width: 100%; height: 100%; border: 0; }
+.game-live-mask, .game-live-text {
+  position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink);
+}
+.game-live-mask[hidden], .game-live-text[hidden] { display: none; }
+.game-live-mask { background: #1d1824ab; z-index: 2; }
+.game-live-mask span {
+  color: #fff; font-size: clamp(18px, 2.5vw, 30px); font-weight: bold;
+  background: #40132a; border-radius: 14px; padding: 12px 22px; text-align: center;
+}
+.game-live-text { background: #fff; overflow: auto; padding: 12px; }
+.game-live-text > div { width: min(92%, 780px); margin: auto; }
+.game-live-text h2 { font-size: clamp(18px, 2.7vw, 32px); line-height: 1.5; }
+.game-live-text .choice { overflow-wrap: anywhere; text-align: start; }
+.game-live-feedback {
+  text-align: center; margin: 0; line-height: 1.25; color: var(--maroon);
+  font-size: clamp(12px, 1.3vw, 16px); font-weight: bold;
+}
+.game-live-feedback:not(:empty) { background: #fff; border-radius: 8px; padding: 3px; }
+@media (max-width: 600px) {
+  .game-live-toolbar { gap: 5px; padding: 5px 7px; }
+  .game-live-metrics { flex-direction: column; align-items: start; gap: 0; }
+  #liveGameFallback { max-width: 82px; line-height: 1.3; }
+}
+@media (max-height: 470px) {
+  body.playing-live-game { grid-template-rows: 35px minmax(0, 1fr); }
+  body.playing-live-game #liveApp { gap: 2px; }
+  .game-live-toolbar { padding-block: 2px; }
+  .game-live-toolbar strong, #liveGameProgress { display: inline; margin-inline-end: 8px; }
+}
+#liveGameFallback[hidden] { display: none; }
+.playing-live-game #liveApp[data-phase="paused"] #liveGameFrame { visibility: hidden; }
+#liveGameBoard { padding: 4px 9px; min-height: 32px; font-size: 12px; }
+#liveGameBoard[hidden] { display: none; }
+#liveGameStandings {
+  width: min(90vw, 430px); max-height: 78dvh; overflow:auto; border:0;
+  padding: 0 16px 12px; border-radius: 16px; color:var(--ink);
+}
+#liveGameStandings::backdrop { background: #25101fb3; }
+.game-board-head, .game-board-entry { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.game-board-head { position: sticky; top: 0; padding-block: 8px; background: white; }
+.game-board-head h2 { margin: 0; font-size: 20px; }
+.game-board-head button { min-height: 34px; padding: 3px 12px; }
+.game-board-entry { padding: 8px 4px; border-top: 1px solid var(--border); }
+.game-board-entry span:nth-child(2) { flex: 1; overflow-wrap: anywhere; }
+.game-board-entry span:first-child { font-weight: bold; color: var(--maroon); }
+@media (max-width: 600px) {
+  .game-live-metrics { display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 5px; }
+  .game-live-metrics #liveGameScore { grid-column: 1 / -1; grid-row: 2; }
+}
