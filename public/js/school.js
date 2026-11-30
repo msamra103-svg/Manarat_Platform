@@ -520,7 +520,7 @@ if(b.type===prefix+'ready'){frame.contentWindow.postMessage(Object.assign({type:
 // when its text or answer count exceeds what fits on those signs.
 function missionRoundAnswer(question) {
  return new Promise((resolve,reject)=>{
-  dialog(`<section class="game-layout"><h2>${esc(question.text)}</h2><div id="liveMissionChoices" class="answers"></div></section>`);
+  dialog(`<section class="game-layout"><h2 class="question">${esc(question.text)}</h2><div id="liveMissionChoices" class="answers"></div></section>`);
   const choices=$('liveMissionChoices');
   for(const [index,option] of question.options.entries()){
    const choice=document.createElement('button');
