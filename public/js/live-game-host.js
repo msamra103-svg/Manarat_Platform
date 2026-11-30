@@ -65,7 +65,13 @@
   }
 
   function preferences() {
-    return `<fieldset class="live-team-options"><legend>المنافسة والترتيب</legend>
+    return `<label for="projectorMode">ما الذي يظهر على السبورة؟</label>
+      <select id="projectorMode">
+        <option value="question">السؤال والنتائج</option>
+        <option value="students">السؤال ثم ألعاب الطلاب بالتناوب</option>
+      </select>
+      <p class="help">افتح «عرض السبورة» بعد إنشاء القاعة. في وضع التناوب يُعرض السؤال أولًا، ثم تظهر لعبة طالب وافق على المشاركة. يتغيّر الطالب مع كل سؤال، وأثناء السؤال الطويل ينتقل العرض بين المشاركين كل ١٢ ثانية من اللعب المعروض.</p>
+      <fieldset class="live-team-options"><legend>المنافسة والترتيب</legend>
       <label><input id="teamMode" type="checkbox"> توزيع المشاركين على فريقين وجمع نقاط كل فريق</label>
       <label><input id="showRanking" type="checkbox" checked> إظهار الترتيب للطلاب أثناء اللعب</label>
     </fieldset>`;
