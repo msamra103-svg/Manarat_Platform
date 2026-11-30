@@ -28,3 +28,40 @@ body.session-screen .live-header nav #projectorLink { display: inline-flex; }
 .live-projector .session-actions, .live-projector #soundDesk,
 .live-projector #finalResults .actions { display: none !important; }
 .live-projector.session-screen .room-head { padding-inline: 16px; }
+
+#spectatorNote { font-size: .8rem; }
+.spectator-controls { flex-wrap: wrap; }
+.spectator-selection { color: var(--deep); font-size: .85rem; }
+#spectatorStage {
+  position: absolute;
+  z-index: 8;
+  inset-inline: 12px;
+  bottom: 23px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #15181c;
+  color: white;
+  grid-template-rows: auto minmax(0,1fr);
+  border: 1px solid #21191a;
+}
+#spectatorStage:not([hidden]) { display: grid; }
+#spectatorStage figcaption {
+  display: flex; align-items: center; gap: .5em; padding: 6px 16px;
+  background: #33202a; font-size: clamp(15px,2.2vw,27px);
+}
+#spectatorStage figcaption small { margin-inline-start: auto; font-size: .7em; }
+.spectator-live-dot { width: .45em; height: .45em; border-radius: 50%; background: #87e1b4; }
+.spectator-picture { display: grid; place-items: center; min-height: 0; }
+.spectator-picture video, .spectator-picture canvas { width: 100%; height: 100%; min-height: 0; object-fit: contain; grid-area: 1/1; }
+@media (max-width:650px), (max-height:500px) {
+  #spectatorStage { inset-inline:7px; bottom:22px; }
+  .spectator-selection { display:none; }
+  body.session-screen .spectator-controls { gap: 4px; }
+  body.session-screen .spectator-controls button { font-size: 11px; min-height: 30px; padding: 3px 7px; }
+}
+
+body.session-screen .live-header nav #returnToHost { display: inline-flex; }
+
+.live-projector.showing-student-game .question-panel,
+.live-projector.showing-student-game .ranking-panel { visibility: hidden; }

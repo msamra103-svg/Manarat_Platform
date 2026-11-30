@@ -15,7 +15,7 @@ Teacher entry: `live.html?host=1`, also linked from the school workspace and eac
 
 ## Security and deployment
 
-Apply the live migrations in timestamp order through `supabase/migrations/20261130102255_live_game_modes.sql` before deploying `supabase/functions/live-api/index.ts`. The function performs its own verified user authentication for host operations and capability validation for guests; deploy with `verify_jwt=false` to permit student code entry. The existing school-api is unchanged.
+Apply the live migrations in timestamp order through `supabase/migrations/20261130105853_live_spectator.sql` before deploying `supabase/functions/live-api/index.ts`. The function performs its own verified user authentication for host operations and capability validation for guests; deploy with `verify_jwt=false` to permit student code entry. The existing school-api is unchanged.
 
 The live tables, including the private puzzle-image snapshots, use RLS and have no anon/authenticated grants. The security-invoker RPC is callable only by service_role. Existing platform grants are made explicit without adding public access to student records. SQL queries serialize on a room row; a server timestamp is taken after the lock. No client score, role or timestamp is trusted. New sessions are capped at five active per host, and API calls are rate limited.
 
@@ -42,3 +42,9 @@ New sessions have automatic advancement enabled by default. The teacher can turn
 The final 3–2–1 podium still stays open until the teacher closes it. Sound preferences, question countdown cues, scoring, CSV reports and the original game name remain unchanged.
 
 Apply the `live_round_celebration` migration before publishing the frontend. It replaces the existing security-invoker RPC, keeps table access private and includes explicit service-role grants. No Edge Function change is required. `npm run test:live` runs the SQL, API-boundary and browser regressions, including automatic transition, skip, winner correctness, tied/empty rounds, phone/desktop/fullscreen layouts and the persistent final podium.
+
+## عرض لعب الطلاب على السبورة
+
+يختار المعلم «السؤال فقط» أو «السؤال ثم ألعاب الطلاب بالتناوب» عند إنشاء المسابقة أو أثناء الحصة. تفتح «عرض السبورة» نافذةً مستقلة، ويوجد خيار للعرض في النافذة نفسها. يفعّل الطالب «أسمح بعرض لعبتي» من جهازه. تعرض السبورة السؤال أولًا، ثم مشهد اللعبة من جهاز الطالب المحدد واسمه. تتناوب الأدوار بين المشاركين مع كل سؤال، وأثناء الأسئلة الطويلة. يستطيع المعلم اختيار المشارك التالي، ويستطيع الطالب إيقاف المشاركة.
+
+يبث المتصفح صورة اللعبة والأسئلة الظاهرة فقط. يقتصر الصوت والكاميرا وسطح المكتب على الجهاز ولا تدخل في البث. عند انقطاع العرض أو توقف المشاركة تعود السبورة إلى السؤال. يستخدم البث المباشر WebRTC، وتوجد قناة احتياطية للصور المشفرة عبر خدمة Realtime في مشروع المدرسة. لا تسجل المنصة إطارات العرض. ينظّف الخادم بيانات التفاوض المؤقتة بعد انتهاء صلاحيتها.
