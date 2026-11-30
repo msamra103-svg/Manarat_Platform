@@ -1,0 +1,30 @@
+.live-game-picker {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  margin: 16px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #faf6f4;
+}
+.live-game-picker img { width: 100%; height: 80px; border-radius: 10px; object-fit: cover; }
+.live-game-picker label { margin: 0 0 5px; font-weight: 700; }
+.live-team-options { margin: 18px 0; border: 1px solid var(--border); border-radius: 12px; padding: 5px 14px 12px; }
+.live-team-options legend { font-weight: 700; color: var(--deep); }
+.live-team-options label { margin: 7px 0; }
+.live-team-scores { display: flex; gap: 6px; margin: 5px 0; flex-wrap: wrap; }
+.live-team-scores > div { display: flex; align-items: baseline; gap: 5px; padding: 3px 8px; border-radius: 8px; background: #f5e8eb; color: #551025; }
+.live-team-scores > div:nth-child(2) { background: #e7f1ed; color: #244a40; }
+.live-team-scores span, .live-team-scores small, .team-tag { font-size: .8em; }
+.team-tag { color: var(--muted); margin-inline-start: 4px; }
+@media (max-width: 420px) {
+  .live-game-picker { grid-template-columns: 60px minmax(0, 1fr); gap: 8px; padding: 8px; }
+  .live-game-picker img { height: 66px; }
+}
+body.session-screen .live-header nav #projectorLink { display: inline-flex; }
+.live-projector [data-action], .live-projector [data-kick],
+.live-projector .session-actions, .live-projector #soundDesk,
+.live-projector #finalResults .actions { display: none !important; }
+.live-projector.session-screen .room-head { padding-inline: 16px; }

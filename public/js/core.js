@@ -59,7 +59,13 @@ function postLoginDestination(params,isAdmin){
   if(!next)return '';
   if(next==='live'){
     const code=params.get('liveCode')||'';
-    return 'live.html?host=1'+(/^\d{6}$/.test(code)?'&code='+code:'');
+    const game=params.get('liveGame')||'';
+    const assignment=params.get('liveAssignment')||'';
+    const query=new URLSearchParams({host:'1'});
+    if(/^\d{6}$/.test(code))query.set('code',code);
+    if(/^[a-z][a-z0-9-]{0,40}$/.test(game))query.set('game',game);
+    if(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(assignment))query.set('assignment',assignment);
+    return 'live.html?'+query.toString();
   }
   if(next==='admin')return isAdmin?'admin/admin.html':'';
   const base=new URL('./',location.href);

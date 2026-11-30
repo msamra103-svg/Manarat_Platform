@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-game-theme="default" style="--app-height: 760px;"><head>
+<html lang="ar" dir="rtl" data-game-theme="default" style="--app-height: 760px;"><head><script>try{if(parent!==window)parent.ManaratLiveClocks?.attach(window)}catch{}</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#11193f">
@@ -2419,8 +2419,17 @@ body.admin-open{overflow:hidden!important;}
         // Give the fanfare, fireworks and applause their full celebration before the host records completion.
         if(winningToken&&parent!==window)setTimeout(()=>{
           if(this.isCompleted&&this.sessionId===winningSession&&window.GAME_CONFIG.assignmentToken===winningToken)
-            parent.postMessage({type:'school-puzzle-complete',token:winningToken},location.origin);
-        },8500);
+            {
+            const tiles = new Array(this.pieceCount).fill(null);
+            for (const piece of this.pieces) {
+              if (!piece.locked) continue;
+              const row = Math.round((piece.y-this.boardY)/this.pieceH);
+              const col = Math.round((piece.x-this.boardX)/this.pieceW);
+              tiles[row*this.cols+col] = piece.id;
+            }
+            parent.postMessage({type:'school-puzzle-complete',token:winningToken,tiles},location.origin);
+          }
+        },window.GAME_CONFIG.liveRound?0:8500);
         this.isCompleted = true;
         this.victoryTriggered = true;
         this.completionTimeMs = performance.now();
@@ -2920,7 +2929,7 @@ body.admin-open{overflow:hidden!important;}
 <script>
 window.addEventListener('message',e=>{if(parent===window||e.origin!==location.origin||e.source!==parent||e.data?.type!=='school-puzzle-config'||typeof e.data.image!=='string'||!e.data.image)return;
 const pieces=[4,6,9,12,16,25].includes(Number(e.data.pieces))?Number(e.data.pieces):9;
-Object.assign(window.GAME_CONFIG,{customImageDataUrl:e.data.image,schoolName:e.data.school||'مدرسة أبو عبيدة الإعدادية للبنين',gameTitle:e.data.title||'بازل الصور',defaultPieces:pieces,allowedPieces:[pieces],targetGender:e.data.gender==='female'?'female':'male',soundEnabled:true,showLevelSelector:false,allowReferenceBtn:e.data.showReference!==false,assignmentToken:e.data.token||null});
+Object.assign(window.GAME_CONFIG,{customImageDataUrl:e.data.image,schoolName:e.data.school||'مدرسة أبو عبيدة الإعدادية للبنين',gameTitle:e.data.title||'بازل الصور',defaultPieces:pieces,allowedPieces:[pieces],targetGender:e.data.gender==='female'?'female':'male',soundEnabled:true,showLevelSelector:false,allowReferenceBtn:e.data.showReference!==false,assignmentToken:e.data.token||null,liveRound:e.data.liveRound===true});
 selectedDifficulty=pieces;sound.muted=false;game.applyConfigToUI();game.loadInitialImage();});
 if(parent!==window)parent.postMessage({type:'school-puzzle-ready'},location.origin);
 </script><script src="../js/platform-nav.js?v=20.1"></script></body></html>
