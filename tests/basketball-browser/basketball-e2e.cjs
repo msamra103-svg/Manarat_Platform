@@ -8,6 +8,11 @@ const OUT = process.argv[2] || 'qa-out'; fs.mkdirSync(OUT, { recursive: true });
 const results = []; const pass = (name, ok, info) => { results.push({ name, ok: !!ok, info }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (info ? ' — ' + JSON.stringify(info).slice(0, 300) : '')); };
 const Q = 'capture=1&manual=1&quality=low';
 
+// A capture waits for queued SwiftShader draws as well as the PNG itself.
+function capture(page, filename) {
+  return page.screenshot({ path: path.join(OUT, filename), timeout: 120000 });
+}
+
 async function gameFrame(page) { for (let i = 0; i < 200; i++) { const f = page.frames().find(f => f.url().includes('/games/basketball/index.html')); if (f) return f; await page.waitForTimeout(100); } throw new Error('no game frame'); }
 async function waitPhase(f, phase, stepSec = 0.5, max = 40, render = false) {
   for (let t = 0; t < max; t += stepSec) { const p = await f.evaluate(([s, r]) => window.__qaStep ? window.__qaStep(s, 1 / 30, r) : window.Basketball.phase, [stepSec, render]); if (p === phase) return true; }
@@ -34,16 +39,16 @@ async function untilWelcome(f) { await f.waitForFunction('window.Basketball && B
     pass('embedded: ball holds while waiting for the answer', frozen1 === await f.evaluate('JSON.stringify(Basketball.snapshot().ball)'));
     await page.evaluate('attackFromHost(); attackFromSibling(); attackCrossOrigin();'); await page.waitForTimeout(2500); await f.evaluate('__qaStep(0.5,1/30,false)');
     pass('security: forged token / wrong index / sibling frame / cross-origin frame ignored', (await f.evaluate('Basketball.phase')) === 'question' && (await f.evaluate('Basketball.outcome')) === '');
-    await f.evaluate('__qaStep(0.05,1/30,true)'); await page.screenshot({ path: `${OUT}/e2e_embedded_question.png` });
+    await f.evaluate('__qaStep(0.05,1/30,true)'); await capture(page, 'e2e_embedded_question.png');
     await page.evaluate('answer("pending")');
     pass('pending: neutral outcome, no score, no failure', await waitPhase(f, 'outcome', 0.25, 12) && (await f.evaluate('Basketball.outcome')) === 'pending' && (await f.evaluate('Basketball.goals')) === 0 && (await f.evaluate('Basketball.snapshot().ballOpacity')) < 0.05);
-    await f.evaluate('__qaStep(0.05,1/30,true)'); await page.screenshot({ path: `${OUT}/e2e_embedded_pending.png` });
+    await f.evaluate('__qaStep(0.05,1/30,true)'); await capture(page, 'e2e_embedded_pending.png');
     await f.evaluate('document.getElementById("next").click()');
     pass('next round: host advance -> pass from rebounder -> ready', await waitPhase(f, 'ready', 0.5, 20) && (await f.evaluate('Basketball.round')) === 1);
     await f.evaluate('document.getElementById("shoot").click()'); await waitPhase(f, 'question', 0.25, 8);
     await page.evaluate('answer("correct")');
     pass('correct answer scores', await waitPhase(f, 'outcome', 0.1, 10) && (await f.evaluate('Basketball.outcome')) === 'goal' && (await f.evaluate('Basketball.goals')) === 1);
-    await f.evaluate('__qaStep(0.6,1/30,false)'); await f.evaluate('__qaStep(0.05,1/30,true)'); await page.screenshot({ path: `${OUT}/e2e_embedded_make.png` });
+    await f.evaluate('__qaStep(0.6,1/30,false)'); await f.evaluate('__qaStep(0.05,1/30,true)'); await capture(page, 'e2e_embedded_make.png');
     await f.evaluate('document.getElementById("next").click()'); await waitPhase(f, 'ready', 0.5, 20);
     await f.evaluate('document.getElementById("shoot").click()'); await waitPhase(f, 'question', 0.25, 8);
     await page.evaluate('answer("wrong")');
@@ -52,7 +57,7 @@ async function untilWelcome(f) { await f.waitForFunction('window.Basketball && B
     pass('fullscreen request is delegated to the platform', (await page.evaluate('play.log')).includes('fullscreen'));
     await f.evaluate('document.getElementById("next").click()'); await page.waitForTimeout(800);
     pass('final result: host finish shows the exact assignment title', (await page.evaluate('document.getElementById("resTitle").textContent')) === 'لعبة النباتات المائية', await page.evaluate('play.log.slice(-6)'));
-    await page.screenshot({ path: `${OUT}/e2e_host_result.png` });
+    await capture(page, 'e2e_host_result.png');
     await page.close();
   }
   // ---------------- finish failure -> retry ----------------
@@ -115,7 +120,7 @@ async function untilWelcome(f) { await f.waitForFunction('window.Basketball && B
     await page.waitForFunction('document.body.dataset.phase==="error"', null, { timeout: 120000 }).catch(() => { });
     const vis = await page.evaluate('!document.getElementById("loadingError").hidden && document.getElementById("errorText").textContent');
     pass('missing asset shows an Arabic error with retry (no black canvas)', !!vis, vis);
-    await page.screenshot({ path: `${OUT}/e2e_missing_asset.png` });
+    await capture(page, 'e2e_missing_asset.png');
     await page.close();
   }
   // ---------------- mobile portrait + landscape (touch) ----------------
@@ -124,19 +129,19 @@ async function untilWelcome(f) { await f.waitForFunction('window.Basketball && B
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(name + ':' + e.message));
     await page.goto(`${BASE}/games/basketball/index.html?capture=1&manual=1`);
     await untilWelcome(page);
-    await page.screenshot({ path: `${OUT}/mobile_${name}_welcome.png` });
+    await capture(page, `mobile_${name}_welcome.png`);
     await page.tap('#start').catch(() => page.evaluate('document.getElementById("start").click()'));
     await waitPhase(page, 'ready', 0.5, 12, false); await page.evaluate('__qaStep(0.05,1/30,true)');
-    await page.screenshot({ path: `${OUT}/mobile_${name}_ready.png` });
+    await capture(page, `mobile_${name}_ready.png`);
     const shootBox = await page.evaluate('(()=>{const r=document.getElementById("shoot").getBoundingClientRect();return [r.width,r.height,r.bottom<=innerHeight,r.right<=innerWidth]})()');
     await page.tap('#shoot').catch(() => page.evaluate('document.getElementById("shoot").click()'));
     await waitPhase(page, 'question', 0.25, 8);
-    await page.evaluate('__qaStep(0.05,1/30,true)'); await page.screenshot({ path: `${OUT}/mobile_${name}_question.png` });
+    await page.evaluate('__qaStep(0.05,1/30,true)'); await capture(page, `mobile_${name}_question.png`);
     const qfit = await page.evaluate('(()=>{const q=document.getElementById("question").getBoundingClientRect();const b=[...document.querySelectorAll("#choices button")].map(x=>x.getBoundingClientRect());return {inView:q.top>=0&&q.bottom<=innerHeight+1,minH:Math.min(...b.map(x=>x.height)),scrollX:document.documentElement.scrollWidth<=innerWidth}})()');
     pass(`mobile ${name}: controls and question fit, touch targets >= 44px`, shootBox[1] >= 44 && shootBox[2] && shootBox[3] && qfit.inView && qfit.minH >= 44 && qfit.scrollX, { shootBox, qfit });
     await page.tap('#choices button').catch(() => page.evaluate('document.querySelector("#choices button").click()'));
     await waitPhase(page, 'outcome', 0.25, 12, false); await page.evaluate('__qaStep(0.8,1/30,false)'); await page.evaluate('__qaStep(0.05,1/30,true)');
-    await page.screenshot({ path: `${OUT}/mobile_${name}_outcome.png` });
+    await capture(page, `mobile_${name}_outcome.png`);
     await ctx.close();
   }
   pass('no uncaught page errors', errors.length === 0, errors);
