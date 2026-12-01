@@ -147,6 +147,24 @@
   function supported() {
     return typeof HTMLCanvasElement !== 'undefined' && typeof HTMLCanvasElement.prototype.getContext === 'function';
   }
+  // A video track can be live while its WebGL framebuffer is clear.
+  function pixelProbe() {
+    const tile = document.createElement('canvas');
+    tile.width = 32; tile.height = 18;
+    const probe = tile.getContext('2d', {willReadFrequently:true});
+    return image => {
+      try {
+        probe.clearRect(0,0,32,18);
+        probe.drawImage(image,0,0,32,18);
+        const pixels = probe.getImageData(0,0,32,18).data;
+        let lit = 0;
+        for (let i=0; i<pixels.length; i+=4) {
+          if (pixels[i+3] > 16 && Math.max(pixels[i],pixels[i+1],pixels[i+2]) > 12 && ++lit >= 3) return true;
+        }
+      } catch { /* Unreadable or not yet decoded. */ }
+      return false;
+    };
+  }
   function open(getState) {
     if (!supported()) throw new Error('هذا المتصفح لا يدعم بثّ اللعبة.');
     const surface=document.createElement('canvas');
@@ -158,41 +176,59 @@
     const video=document.createElement('video');
     video.muted=true; video.autoplay=true; video.playsInline=true;
     let source=null, scene={}, timer, lastScan=-Infinity, isClosed=false, hasContent=false;
-    let cardKey=null, layout=null;
+    const visiblePixels=pixelProbe();
+    let cardKey=null, layout=null, published=false;
     let directFrame=null, directView=null, attachedAt=0, canSample=false;
     const snapshot=document.createElement('canvas');
-    let snapshotContext=null, snapshotReady=false;
+    let snapshotContext=null, lastSnapshot=-Infinity, goodVideoAt=-Infinity, restoreAnimation=null;
     function detach() {
       const input=video.srcObject;
       video.pause(); video.srcObject=null;
       input?.getTracks().forEach(track=>track.stop());
       if (directFrame!==null) directView?.cancelAnimationFrame(directFrame);
-      directFrame=null; directView=null; snapshotReady=false; source=null; canSample=false;
+      restoreAnimation?.(); restoreAnimation=null;
+      directFrame=null; directView=null; lastSnapshot=-Infinity; goodVideoAt=-Infinity; source=null; canSample=false;
     }
     function sampleSource(canvas) {
       if (!canvas || source!==canvas || directFrame!==null) return;
       directView=canvas.ownerDocument.defaultView;
-      // Sample in the engine's own animation callbacks, before its WebGL buffer is presented.
-      let last=-Infinity;
-      function sample(time) {
-        if (source!==canvas || isClosed) return;
-        if (time-last>=1000/fps && canvas.width && canvas.height) {
-          last=time;
-          const scale=Math.min(1,width/canvas.width,height/canvas.height);
-          const w=Math.max(1,Math.round(canvas.width*scale)), h=Math.max(1,Math.round(canvas.height*scale));
-          if (snapshot.width!==w || snapshot.height!==h) { snapshot.width=w; snapshot.height=h; }
+      const view=directView;
+      const original=view.requestAnimationFrame;
+      let lastAttempt=-Infinity;
+      function copy(afterGameCallback) {
+        const now=performance.now();
+        if (source!==canvas || isClosed || now-goodVideoAt<180 || now-lastSnapshot<1000/fps ||
+            (!afterGameCallback && now-lastAttempt<1000/fps) || !canvas.width || !canvas.height) return;
+        // The independent sampler also covers static boards and timer-driven engines.
+        lastAttempt=now;
+        if (!visiblePixels(canvas)) return;
+        const scale=Math.min(1,width/canvas.width,height/canvas.height);
+        const w=Math.max(1,Math.round(canvas.width*scale)), h=Math.max(1,Math.round(canvas.height*scale));
+        if (snapshot.width!==w || snapshot.height!==h) { snapshot.width=w; snapshot.height=h; }
+        try {
           snapshotContext ||= snapshot.getContext('2d');
-          try {
-            snapshotContext.drawImage(canvas,0,0,w,h);
-            if (!snapshotReady) snapshotContext.getImageData(0,0,1,1);
-            snapshotReady=true;
-          } catch {
-            snapshotReady=false; snapshot.width=w; directFrame=null; return;
-          }
-        }
-        directFrame=directView.requestAnimationFrame(sample);
+          snapshotContext.clearRect(0,0,w,h);
+          snapshotContext.drawImage(canvas,0,0,w,h);
+          lastSnapshot=now;
+        } catch { /* The engine can lose or replace its context during a round. */ }
       }
-      directFrame=directView.requestAnimationFrame(sample);
+      // With preserveDrawingBuffer=false some browsers discard WebGL pixels
+      // before an independent timer gets to read them. Copy after the game's draw
+      // in its own callback, before the browser presents and clears the buffer.
+      const wrapped=function(callback) {
+        return original.call(view,function(time) {
+          try { return callback.call(this,time); }
+          finally { if (view.requestAnimationFrame===wrapped && source===canvas && !isClosed) copy(true); }
+        });
+      };
+      view.requestAnimationFrame=wrapped;
+      restoreAnimation=()=>{ if (view.requestAnimationFrame===wrapped) view.requestAnimationFrame=original; };
+      function sample() {
+        if (source!==canvas || isClosed) return;
+        copy(false);
+        directFrame=original.call(view,sample);
+      }
+      directFrame=original.call(view,sample);
     }
     function attach(canvas) {
       if (source === canvas) return;
@@ -221,12 +257,20 @@
         }
         attach(scene.canvas || null); lastScan=now;
       }
-      if (canSample && video.readyState<2 && now-attachedAt>1200 && directFrame===null) sampleSource(source);
-      const input = source && (snapshotReady ? snapshot : (video.readyState>=2 ? video : null));
+      const decoded = source && video.readyState>=2 && visiblePixels(video);
+      if (decoded) goodVideoAt=now;
+      if (source && !decoded && canSample && now-attachedAt>300 && directFrame===null) sampleSource(source);
+      const input = decoded ? video : now-lastSnapshot<900 ? snapshot : null;
       const w=input && (input.videoWidth || input.width), h=input && (input.videoHeight || input.height);
       hasContent = false;
       // No new frames while the game is loading. The projector keeps its question visible.
-      if (!(w && h) && !scene.card && !scene.status) return;
+      if (!(w && h) && !scene.card) {
+        // Clear the outgoing track once so an encoder repeating its last frame
+        // cannot keep an old student's action or prompt on the board.
+        if (published) { ctx.fillStyle='#000'; ctx.fillRect(0,0,width,height); stream?.getVideoTracks()[0]?.requestFrame?.(); }
+        published=false;
+        return;
+      }
       ctx.fillStyle='#122134'; ctx.fillRect(0,0,width,height);
       let drawn=false;
       if (w && h) {
@@ -255,7 +299,8 @@
         ctx.fillStyle='rgba(12,22,39,.85)'; ctx.fillRect(35,y-25,width-70,50);
         ctx.fillStyle='#fff'; ctx.fillText(title,width/2,y,width-104);
       }
-      hasContent = Boolean(drawn || scene.card || scene.status);
+      hasContent = Boolean(drawn || scene.card);
+      published=hasContent;
       if (hasContent) stream?.getVideoTracks()[0]?.requestFrame?.();
     }
     render(); timer=setInterval(render,1000/fps);
@@ -265,5 +310,5 @@
       surface.width=1; surface.height=1; snapshot.width=1; snapshot.height=1;
     }};
   }
-  window.LiveSpectatorSurface={supported,open};
+  window.LiveSpectatorSurface={supported,open,pixelProbe};
 })();

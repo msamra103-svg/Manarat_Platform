@@ -69,7 +69,7 @@ async function seeStream(projector, name) {
 }
 
 async function sampleView(projector) {
-  return projector.locator('#spectatorVideo').evaluate(video => {
+  return projector.locator('#spectatorRelayCanvas').evaluate(video => {
     const canvas = document.createElement('canvas');
     canvas.width = 24;
     canvas.height = 16;
@@ -81,8 +81,8 @@ async function sampleView(projector) {
 
 async function waitForChangedView(projector, before) {
   await projector.waitForFunction(baseline => {
-    const video = document.getElementById('spectatorVideo');
-    if (!video?.videoWidth) return false;
+    const video = document.getElementById('spectatorRelayCanvas');
+    if (!video?.width) return false;
     const canvas = document.createElement('canvas');
     canvas.width = 24;
     canvas.height = 16;

@@ -68,7 +68,7 @@
     const name = s.players.find(p => p.id === c.player)?.name || 'أحد الطلاب';
     get('spectatorName').textContent = name;
     get('spectatorVideo').hidden = !showVideo;
-    get('spectatorRelayCanvas').hidden = showVideo;
+    get('spectatorRelayCanvas').hidden = false;
     // Preserve the room timer/header while giving the game the rest of the board.
     const head = document.querySelector('#liveApp .room-head');
     if (!head) { showQuestion(''); return; }
@@ -83,6 +83,26 @@
     stage.dataset.transport = showVideo ? 'peer' : 'relay';
   }
 
+  function paintFrame(c, image) {
+    if (!alive(c) || !c.visiblePixels(image)) return false;
+    const board = get('spectatorRelayCanvas');
+    const width = image.videoWidth || image.width, height = image.videoHeight || image.height;
+    if (board.width !== width) board.width = width;
+    if (board.height !== height) board.height = height;
+    board.getContext('2d').drawImage(image,0,0);
+    return true;
+  }
+
+  function peerFrame(c, video) {
+    const now = performance.now();
+    if (now - (c.lastSample || 0) < 50) return;
+    c.lastSample = now;
+    if (!paintFrame(c,video)) return;
+    c.videoFrame = now;
+    if (c.relay) { c.relay.close(); c.relay = null; c.relayFrame = 0; }
+    render();
+  }
+
   function trackFrames(c, track) {
     if (!alive(c) || track.kind !== 'video') return;
     const video = get('spectatorVideo');
@@ -91,8 +111,7 @@
     const frame = () => {
       if (!alive(c)) return;
       if (track.readyState === 'live' && !track.muted && video.videoWidth > 0) {
-        c.videoFrame = performance.now();
-        if (c.relay) { c.relay.close(); c.relay = null; c.relayFrame = 0; }
+        peerFrame(c,video);
       }
       c.frameCallback = video.requestVideoFrameCallback?.(frame);
     };
@@ -119,10 +138,7 @@
     c.relay = window.LiveSpectatorRelay.receive(c.relayKey, bitmap => {
       try {
         if (!alive(c) || !bitmap.width || !bitmap.height) return;
-        const board = get('spectatorRelayCanvas');
-        if (board.width !== bitmap.width) board.width = bitmap.width;
-        if (board.height !== bitmap.height) board.height = bitmap.height;
-        board.getContext('2d').drawImage(bitmap, 0, 0);
+        if (fresh(c.videoFrame, staleMs) || !paintFrame(c, bitmap)) return;
         c.relayFrame = performance.now();
         render();
       } finally { bitmap.close(); }
@@ -154,7 +170,7 @@
     if (!connection || connection.epoch !== model.epoch || connection.player !== model.player || connection.key !== key) {
       stopConnection();
       const c = {epoch:model.epoch, player:model.player, key, since:performance.now(), relayKey:model.relay_key,
-        request, peer:null, videoFrame:0, relayFrame:0, relay:null, quality:0, shownMs:0, lastPaintedAt:0};
+        request, visiblePixels:window.LiveSpectatorSurface.pixelProbe(), peer:null, videoFrame:0, relayFrame:0, relay:null, quality:0, shownMs:0, lastPaintedAt:0};
       connection = c;
       offer(c);
     }
@@ -177,8 +193,7 @@
       for (const row of stats.values()) {
         if (row.type !== 'inbound-rtp' || row.kind !== 'video' || !(row.framesDecoded > (c.decoded || 0))) continue;
         c.decoded = row.framesDecoded;
-        c.videoFrame = performance.now();
-        render();
+        peerFrame(c,video);
       }
     } catch { /* The connection may have closed during the stats request. */ }
     finally { c.checking = false; }
@@ -195,7 +210,7 @@
         const frames = video.getVideoPlaybackQuality?.().totalVideoFrames ?? video.webkitDecodedFrameCount;
         const track = video.srcObject?.getVideoTracks()[0];
         if (frames > c.quality && track?.readyState === 'live' && !track.muted) {
-          c.quality = frames; c.videoFrame = performance.now();
+          c.quality = frames; peerFrame(c,video);
         }
       }
       if (!fresh(c.videoFrame, staleMs) && (c.peerFailed || performance.now() - c.since >= 5000)) startRelay(c);
