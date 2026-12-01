@@ -67,11 +67,18 @@
       const ticket = requestId;
       sending = true;
       try {
-        const scale = Math.min(1, 640/canvas.width, 384/canvas.height);
-        const w = Math.max(1, Math.round(canvas.width*scale)), h = Math.max(1, Math.round(canvas.height*scale));
-        if (thumbnail.width !== w || thumbnail.height !== h) { thumbnail.width=w; thumbnail.height=h; }
-        ctx.drawImage(canvas,0,0,w,h);
-        const blob = await new Promise(resolve => thumbnail.toBlob(resolve,'image/jpeg',0.52));
+        // Detailed pitches and crowds can exceed the channel budget even when
+        // text cards fit. Downsample this same frame until it fits.
+        let blob;
+        for (const [maxWidth, maxHeight, quality] of [[640,384,0.52],[448,252,0.45],[320,180,0.36],[192,108,0.3]]) {
+          const scale = Math.min(1,maxWidth/canvas.width,maxHeight/canvas.height);
+          const w = Math.max(1, Math.round(canvas.width*scale)), h = Math.max(1, Math.round(canvas.height*scale));
+          if (thumbnail.width !== w || thumbnail.height !== h) { thumbnail.width=w; thumbnail.height=h; }
+          ctx.drawImage(canvas,0,0,w,h);
+          blob = await new Promise(resolve => thumbnail.toBlob(resolve,'image/jpeg',quality));
+          if (closed || !permitted()) return;
+          if (blob?.size && blob.size <= MAX_FRAME) break;
+        }
         if (blob?.size && blob.size <= MAX_FRAME && !closed && permitted()) {
           await transmit('frame',ticket,++sequence,await blob.arrayBuffer());
         }

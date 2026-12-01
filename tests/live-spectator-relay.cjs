@@ -42,10 +42,10 @@ const fs=require('node:fs');
       window.feed=LiveSpectatorRelay.send(key,()=>canvas,()=>window.allowed);
     },secret);
     await board.evaluate(key=>{
-      window.colors=[];
+      window.colors=[]; window.widths=[];
       const context=document.querySelector('canvas').getContext('2d');
       window.feed=LiveSpectatorRelay.receive(key,bitmap=>{
-        context.drawImage(bitmap,0,0);bitmap.close();
+        widths.push(bitmap.width); context.drawImage(bitmap,0,0);bitmap.close();
         const [red,,blue]=context.getImageData(10,10,1,1).data;
         colors.push(red>180?'red':blue>180?'blue':'other');
       });
@@ -53,6 +53,16 @@ const fs=require('node:fs');
     await board.waitForFunction(()=>window.colors.includes('red'));
     await student.evaluate(()=>paint('blue'));
     await board.waitForFunction(()=>window.colors.includes('blue'));
+    const fullSize=await student.evaluate(async()=>{
+      const canvas=document.querySelector('canvas');canvas.width=640;canvas.height=360;
+      const ctx=canvas.getContext('2d'), image=ctx.createImageData(640,360);
+      for (let start=0;start<image.data.length;start+=65536) crypto.getRandomValues(image.data.subarray(start,start+65536));
+      for(let i=3;i<image.data.length;i+=4) image.data[i]=255;
+      ctx.putImageData(image,0,0);
+      return (await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.52))).size;
+    });
+    assert(fullSize>24000,'detailed fixture must exceed the encrypted relay frame budget');
+    await board.waitForFunction(()=>widths.some(width=>width>200 && width<640));
     assert(traffic.some(m=>m.payload.event==='watch') && traffic.some(m=>m.payload.event==='frame'));
     assert(!JSON.stringify(traffic).includes(secret));
     assert(traffic.every(m=>!m.payload.payload.data.startsWith('/9j/')),'JPEG must be encrypted in transport');
